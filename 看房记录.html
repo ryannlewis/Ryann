@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>看房记录</title>
+<style>
+:root{
+  --bg:#F5F3EF; --ink:#26231D; --ink-soft:#6B665C; --ink-faint:#9A948A;
+  --card:#FFFFFF; --line:#E7E3DB; --line-strong:#D6D0C4;
+  --accent:#4A6B54; --accent-soft:#EAF0EB; --accent-ink:#2E4536;
+  --star:#C99A2E; --danger:#B4453A; --danger-soft:#F6EAE8;
+  --radius:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+  font-size:16px;line-height:1.5;overscroll-behavior-y:none;}
+button{font-family:inherit;cursor:pointer;}
+input,textarea,select{font-family:inherit;font-size:16px;}
+
+/* ===== 顶栏 ===== */
+.topbar{position:sticky;top:0;z-index:30;background:var(--bg);
+  padding:14px 16px 10px;border-bottom:1px solid var(--line);}
+.topbar-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.brand{font-size:19px;font-weight:600;letter-spacing:.5px;}
+.brand small{font-weight:400;color:var(--ink-faint);font-size:13px;margin-left:6px;letter-spacing:0;}
+.top-actions{display:flex;gap:8px;}
+.icon-btn{border:1px solid var(--line-strong);background:var(--card);color:var(--ink-soft);
+  width:38px;height:38px;border-radius:11px;font-size:17px;display:flex;align-items:center;
+  justify-content:center;line-height:1;transition:.12s;}
+.icon-btn:active{transform:scale(.94);background:var(--bg);}
+
+/* ===== 主体容器 ===== */
+.app{max-width:560px;margin:0 auto;padding-bottom:96px;}
+.view{display:none;}
+.view.active{display:block;}
+
+/* ===== 列表视图 ===== */
+.list-toolbar{padding:12px 16px 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.sort-label{font-size:13px;color:var(--ink-faint);}
+.chip{border:1px solid var(--line-strong);background:var(--card);color:var(--ink-soft);
+  padding:6px 12px;border-radius:20px;font-size:13px;transition:.12s;}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+.count-badge{margin-left:auto;font-size:13px;color:var(--ink-faint);}
+
+.list{padding:8px 16px 0;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 14px 12px;margin-bottom:12px;transition:.12s;position:relative;overflow:hidden;}
+.card:active{transform:scale(.992);border-color:var(--line-strong);}
+.card-top{display:flex;gap:12px;align-items:flex-start;}
+.thumb{width:64px;height:64px;border-radius:10px;object-fit:cover;flex-shrink:0;
+  background:var(--bg);border:1px solid var(--line);}
+.thumb-empty{width:64px;height:64px;border-radius:10px;flex-shrink:0;background:var(--accent-soft);
+  display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:24px;
+  border:1px solid var(--line);}
+.card-body{flex:1;min-width:0;}
+.card-title{font-size:16px;font-weight:600;margin:0 0 3px;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;}
+.card-title.untitled{color:var(--ink-faint);font-weight:400;}
+.card-meta{font-size:13px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;}
+.card-stars{color:var(--star);font-size:14px;letter-spacing:1px;margin-top:5px;height:18px;}
+.card-stars .off{color:var(--line-strong);}
+.card-date{position:absolute;top:12px;right:14px;font-size:12px;color:var(--ink-faint);}
+
+.empty{text-align:center;padding:70px 30px;color:var(--ink-faint);}
+.empty-icon{font-size:46px;margin-bottom:14px;}
+.empty h3{font-weight:500;color:var(--ink-soft);margin:0 0 6px;font-size:17px;}
+.empty p{font-size:14px;margin:0;line-height:1.6;}
+
+/* ===== 详情/编辑视图 ===== */
+.detail-head{display:flex;align-items:center;gap:10px;padding:10px 16px;
+  position:sticky;top:65px;background:var(--bg);z-index:20;}
+.back-btn{border:none;background:none;color:var(--accent);font-size:15px;padding:6px 4px;
+  display:flex;align-items:center;gap:2px;}
+.detail-pos{margin-left:auto;font-size:13px;color:var(--ink-faint);}
+.save-hint{font-size:12px;color:var(--accent);opacity:0;transition:opacity .3s;
+  display:flex;align-items:center;gap:3px;}
+.save-hint.show{opacity:1;}
+
+.form{padding:4px 16px 0;}
+.field{margin-bottom:16px;}
+.field-label{font-size:13px;color:var(--ink-soft);margin-bottom:6px;font-weight:500;
+  display:flex;align-items:center;gap:5px;}
+.row2{display:flex;gap:12px;}
+.row2 .field{flex:1;}
+input[type=text],textarea,select{width:100%;background:var(--card);border:1px solid var(--line-strong);
+  border-radius:11px;padding:11px 13px;color:var(--ink);transition:.12s;}
+input[type=text]:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px var(--accent-soft);}
+select{-webkit-appearance:none;appearance:none;height:44px;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236B665C' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center;padding-right:34px;}
+textarea{resize:none;line-height:1.55;min-height:44px;}
+input::placeholder,textarea::placeholder{color:var(--ink-faint);}
+
+/* 星级 */
+.stars-input{display:flex;gap:8px;}
+.stars-input span{font-size:32px;color:var(--line-strong);transition:.1s;line-height:1;
+  cursor:pointer;user-select:none;}
+.stars-input span.on{color:var(--star);}
+.stars-input span:active{transform:scale(1.2);}
+
+/* 开关行 */
+.switch-row{display:flex;align-items:center;justify-content:space-between;
+  background:var(--card);border:1px solid var(--line-strong);border-radius:11px;
+  padding:11px 13px;}
+.switch-row span{font-size:15px;}
+.toggle{position:relative;width:48px;height:28px;border-radius:16px;background:var(--line-strong);
+  border:none;transition:.18s;flex-shrink:0;}
+.toggle.on{background:var(--accent);}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;
+  border-radius:50%;background:#fff;transition:.18s;}
+.toggle.on::after{transform:translateX(20px);}
+
+/* 图片 */
+.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.photo-item{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;
+  border:1px solid var(--line);background:var(--bg);}
+.photo-item img{width:100%;height:100%;object-fit:cover;display:block;}
+.photo-del{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;
+  background:rgba(0,0,0,.55);color:#fff;border:none;font-size:13px;display:flex;
+  align-items:center;justify-content:center;line-height:1;}
+.photo-add{aspect-ratio:1;border-radius:10px;border:1.5px dashed var(--line-strong);
+  background:var(--card);color:var(--ink-faint);font-size:26px;display:flex;
+  align-items:center;justify-content:center;flex-direction:column;gap:2px;transition:.12s;}
+.photo-add:active{background:var(--bg);}
+.photo-add small{font-size:11px;}
+
+/* 删除按钮 */
+.delete-record{width:100%;margin:6px 0 20px;padding:13px;border-radius:12px;
+  background:var(--danger-soft);color:var(--danger);border:1px solid #E9C9C4;
+  font-size:15px;font-weight:500;transition:.12s;}
+.delete-record:active{transform:scale(.98);}
+
+/* ===== 底部导航 ===== */
+.nav-bar{position:fixed;bottom:0;left:0;right:0;z-index:40;background:rgba(245,243,239,.94);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom));
+  display:flex;gap:10px;max-width:560px;margin:0 auto;}
+.nav-prev,.nav-next{flex:1;padding:13px;border-radius:12px;border:1px solid var(--line-strong);
+  background:var(--card);color:var(--ink);font-size:15px;font-weight:500;transition:.12s;
+  display:flex;align-items:center;justify-content:center;gap:5px;}
+.nav-prev:active,.nav-next:active{transform:scale(.98);background:var(--bg);}
+.nav-prev:disabled,.nav-next:disabled{opacity:.4;}
+.fab{position:fixed;right:20px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:41;
+  width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;border:none;
+  font-size:30px;box-shadow:0 4px 16px rgba(74,107,84,.4);display:flex;align-items:center;
+  justify-content:center;transition:.12s;line-height:1;}
+.fab:active{transform:scale(.92);}
+
+/* ===== 弹窗 ===== */
+.overlay{position:fixed;inset:0;z-index:60;background:rgba(38,35,29,.45);
+  display:none;align-items:center;justify-content:center;padding:24px;}
+.overlay.show{display:flex;}
+.modal{background:var(--card);border-radius:18px;padding:22px;max-width:340px;width:100%;
+  text-align:center;}
+.modal h3{margin:0 0 8px;font-size:18px;font-weight:600;}
+.modal p{margin:0 0 20px;font-size:14px;color:var(--ink-soft);line-height:1.6;}
+.modal-btns{display:flex;gap:10px;}
+.modal-btns button{flex:1;padding:12px;border-radius:11px;font-size:15px;font-weight:500;
+  border:1px solid var(--line-strong);background:var(--card);color:var(--ink);}
+.modal-btns .confirm-danger{background:var(--danger);border-color:var(--danger);color:#fff;}
+.modal-btns .confirm-ok{background:var(--accent);border-color:var(--accent);color:#fff;}
+
+.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--ink);color:#fff;padding:11px 20px;border-radius:22px;font-size:14px;
+  z-index:70;opacity:0;transition:.25s;pointer-events:none;max-width:80%;text-align:center;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+.hidden-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;}
+
+/* 大图查看 */
+.lightbox{position:fixed;inset:0;z-index:80;background:rgba(20,18,15,.94);
+  display:none;align-items:center;justify-content:center;}
+.lightbox.show{display:flex;}
+.lightbox img{max-width:94vw;max-height:82vh;object-fit:contain;border-radius:8px;}
+.lb-close{position:absolute;top:calc(16px + env(safe-area-inset-top));right:18px;
+  width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;
+  border:none;font-size:20px;display:flex;align-items:center;justify-content:center;z-index:2;}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;
+  border-radius:50%;background:rgba(255,255,255,.15);color:#fff;border:none;font-size:26px;
+  display:flex;align-items:center;justify-content:center;line-height:1;}
+.lb-prev{left:14px;} .lb-next{right:14px;}
+.lb-nav:active,.lb-close:active{background:rgba(255,255,255,.28);}
+.lb-count{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;
+  transform:translateX(-50%);color:rgba(255,255,255,.85);font-size:14px;
+  background:rgba(0,0,0,.35);padding:4px 14px;border-radius:16px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-row">
+    <div class="brand">看房记录<small id="brandSub"></small></div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnExcel" title="导出Excel表格">▦</button>
+      <button class="icon-btn" id="btnExport" title="导出JSON备份">⭳</button>
+      <button class="icon-btn" id="btnImport" title="导入JSON备份">⭱</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <!-- 列表视图 -->
+  <div class="view active" id="listView">
+    <div class="list-toolbar">
+      <span class="sort-label">排序</span>
+      <button class="chip on" data-sort="date">看房时间</button>
+      <button class="chip" data-sort="stars">意向星级</button>
+      <span class="count-badge" id="countBadge"></span>
+    </div>
+    <div class="list" id="listContainer"></div>
+  </div>
+
+  <!-- 详情/编辑视图 -->
+  <div class="view" id="detailView">
+    <div class="detail-head">
+      <button class="back-btn" id="btnBack">‹ 列表</button>
+      <span class="save-hint" id="saveHint">✓ 已保存</span>
+      <span class="detail-pos" id="detailPos"></span>
+    </div>
+    <div class="form" id="formContainer"></div>
+  </div>
+</div>
+
+<!-- 底部：列表页显示新增，详情页显示翻页 -->
+<button class="fab" id="fabAdd">＋</button>
+<div class="nav-bar" id="navBar" style="display:none;">
+  <button class="nav-prev" id="btnPrev">‹ 上一处</button>
+  <button class="nav-next" id="btnNext">下一处 ›</button>
+</div>
+
+<!-- 删除确认弹窗 -->
+<div class="overlay" id="delOverlay">
+  <div class="modal">
+    <h3>删除这条记录？</h3>
+    <p>删除后无法恢复。</p>
+    <div class="modal-btns">
+      <button id="delCancel">取消</button>
+      <button class="confirm-danger" id="delConfirm">删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导入确认弹窗 -->
+<div class="overlay" id="impOverlay">
+  <div class="modal">
+    <h3 id="impTitle">导入备份</h3>
+    <p id="impMsg"></p>
+    <div class="modal-btns" id="impBtns"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 大图查看 -->
+<div class="lightbox" id="lbOverlay">
+  <button class="lb-close" id="lbClose">✕</button>
+  <button class="lb-nav lb-prev" id="lbPrev">‹</button>
+  <img id="lbImg" alt="">
+  <button class="lb-nav lb-next" id="lbNext">›</button>
+  <div class="lb-count" id="lbCount"></div>
+</div>
+
+<input type="file" id="fileImport" class="hidden-file" accept=".json,application/json">
+<input type="file" id="filePhoto" class="hidden-file" accept="image/*" multiple>
+
+<script>
+"use strict";
+
+/* ============ 数据存储 ============ */
+const STORE_KEY = "fangkan_records_v1";
+const SORT_KEY  = "fangkan_sort_v1";
+
+let records = [];
+let currentId = null;      // 当前详情页记录 id
+let sortMode = localStorage.getItem(SORT_KEY) || "date";
+let saveTimer = null;
+let pendingPhotoAdd = false;
+
+const FIELDS = [
+  {k:"community", label:"小区 / 地址", type:"text", ph:"如：阳光花园 3 期"},
+  {k:"commute",   label:"通勤时间",   type:"text", ph:"如：到公司地铁 40 分钟"},
+];
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    records = raw ? JSON.parse(raw) : [];
+    if(!Array.isArray(records)) records = [];
+  }catch(e){ records = []; }
+}
+function save(){
+  try{
+    localStorage.setItem(STORE_KEY, JSON.stringify(records));
+  }catch(e){
+    toast("存储空间不足，请删除部分图片或旧记录");
+  }
+}
+
+/* ============ 工具函数 ============ */
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function fmtDate(s){
+  if(!s) return "";
+  const p = s.split("-");
+  if(p.length!==3) return s;
+  return p[1]+"月"+p[2]+"日";
+}
+function esc(s){
+  return String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>t.classList.remove("show"), 2200);
+}
+function starStr(n){
+  n = n||0;
+  let s = "";
+  for(let i=1;i<=5;i++) s += i<=n ? "★" : '<span class="off">★</span>';
+  return s;
+}
+
+/* ============ 图片压缩 ============ */
+function compressImage(file, maxDim=1280, quality=0.72){
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = e=>{
+      const img = new Image();
+      img.onload = ()=>{
+        let {width:w, height:h} = img;
+        if(w>maxDim || h>maxDim){
+          if(w>h){ h = Math.round(h*maxDim/w); w = maxDim; }
+          else   { w = Math.round(w*maxDim/h); h = maxDim; }
+        }
+        const cv = document.createElement("canvas");
+        cv.width=w; cv.height=h;
+        cv.getContext("2d").drawImage(img,0,0,w,h);
+        resolve(cv.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ============ 记录模型 ============ */
+function blankRecord(){
+  return {
+    id: uid(),
+    date: todayStr(),
+    community:"", commute:"", floor:"", area:"", layout:"",
+    rent:"", fees:"", balconyDir:"", roomDir:"", storage:"", appliances:"",
+    notes:"", stars:0, hasLock:false, photos:[]
+  };
+}
+
+/* ============ 排序 ============ */
+function sortedRecords(){
+  const arr = records.slice();
+  if(sortMode==="stars"){
+    arr.sort((a,b)=> (b.stars-a.stars) || (b.date<a.date?-1:b.date>a.date?1:0) );
+  }else{
+    arr.sort((a,b)=> (a.date<b.date?1:a.date>b.date?-1:0) || (b.id<a.id?-1:1) );
+  }
+  return arr;
+}
+
+/* ============ 列表渲染 ============ */
+function renderList(){
+  const wrap = document.getElementById("listContainer");
+  const badge = document.getElementById("countBadge");
+  const sub = document.getElementById("brandSub");
+  badge.textContent = records.length ? records.length+" 处" : "";
+  sub.textContent = records.length ? "· "+records.length : "";
+
+  if(records.length===0){
+    wrap.innerHTML = `<div class="empty">
+      <div class="empty-icon">🏠</div>
+      <h3>还没有记录</h3>
+      <p>点右下角 ＋ 添加第一处看房记录<br>每填一项自动保存</p>
+    </div>`;
+    return;
+  }
+  const arr = sortedRecords();
+  wrap.innerHTML = arr.map(r=>{
+    const title = r.community ? esc(r.community) : "未命名房源";
+    const metaParts = [];
+    if(r.layout) metaParts.push(esc(r.layout));
+    if(r.area) metaParts.push(esc(r.area));
+    if(r.rent) metaParts.push(esc(r.rent));
+    const meta = metaParts.join(" · ") || (r.commute?esc(r.commute):"轻点填写详情");
+    const thumb = (r.photos&&r.photos.length)
+      ? `<img class="thumb" src="${r.photos[0]}" alt="">`
+      : `<div class="thumb-empty">🏠</div>`;
+    return `<div class="card" data-id="${r.id}">
+      <div class="card-date">${fmtDate(r.date)}</div>
+      <div class="card-top">
+        ${thumb}
+        <div class="card-body">
+          <p class="card-title ${r.community?"":"untitled"}">${title}</p>
+          <div class="card-meta">${meta}</div>
+          <div class="card-stars">${starStr(r.stars)}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+
+  wrap.querySelectorAll(".card").forEach(c=>{
+    c.addEventListener("click", ()=> openDetail(c.dataset.id));
+  });
+}
+
+/* ============ 详情/表单渲染 ============ */
+function openDetail(id){
+  currentId = id;
+  document.getElementById("listView").classList.remove("active");
+  document.getElementById("detailView").classList.add("active");
+  document.getElementById("fabAdd").style.display="none";
+  document.getElementById("navBar").style.display="flex";
+  window.scrollTo(0,0);
+  renderForm();
+  updateNavState();
+}
+function closeDetail(){
+  currentId = null;
+  document.getElementById("detailView").classList.remove("active");
+  document.getElementById("listView").classList.add("active");
+  document.getElementById("fabAdd").style.display="flex";
+  document.getElementById("navBar").style.display="none";
+  renderList();
+  window.scrollTo(0,0);
+}
+function getRec(){ return records.find(r=>r.id===currentId); }
+
+function renderForm(){
+  const r = getRec();
+  if(!r){ closeDetail(); return; }
+  const c = document.getElementById("formContainer");
+
+  c.innerHTML = `
+    <div class="field">
+      <div class="field-label">意向程度</div>
+      <div class="stars-input" id="starsInput">
+        ${[1,2,3,4,5].map(i=>`<span data-v="${i}" class="${i<=r.stars?'on':''}">★</span>`).join("")}
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">看房日期</div>
+      <input type="text" data-k="date" value="${esc(r.date)}" placeholder="YYYY-MM-DD">
+    </div>
+
+    <div class="field">
+      <div class="field-label">小区 / 地址</div>
+      <input type="text" data-k="community" value="${esc(r.community)}" placeholder="如：阳光花园 3 期 5 号楼">
+    </div>
+
+    <div class="field">
+      <div class="field-label">通勤时间</div>
+      <input type="text" data-k="commute" value="${esc(r.commute)}" placeholder="如：到公司地铁 40 分钟">
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <div class="field-label">楼层</div>
+        <input type="text" data-k="floor" value="${esc(r.floor)}" placeholder="如：12/18 层">
+      </div>
+      <div class="field">
+        <div class="field-label">面积</div>
+        <input type="text" data-k="area" value="${esc(r.area)}" placeholder="如：58㎡">
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">户型</div>
+      <select data-k="layout" id="layoutSelect">
+        ${["一室一厅","两室一厅","两室两厅","其他"].map(o=>{
+          const isPreset = ["一室一厅","两室一厅","两室两厅","其他"].includes(r.layout);
+          const sel = (o===r.layout || (o==="其他" && r.layout && !isPreset)) ? "selected":"";
+          return `<option value="${o}" ${sel}>${o}</option>`;
+        }).join("")}
+      </select>
+      <input type="text" data-k="layoutOther" id="layoutOther"
+        value="${esc(["一室一厅","两室一厅","两室两厅","其他"].includes(r.layout)?"":r.layout)}"
+        placeholder="请填写户型，如：三室两厅两卫"
+        style="margin-top:8px;display:none;">
+    </div>
+
+    <div class="field">
+      <div class="field-label">租金 / 押付方式</div>
+      <input type="text" data-k="rent" value="${esc(r.rent)}" placeholder="如：4500/月，押一付三">
+    </div>
+
+    <div class="field">
+      <div class="field-label">月租之外的费用</div>
+      <textarea data-k="fees" rows="2" placeholder="如：物业费 200/月、网费 100/月、取暖费冬季另算">${esc(r.fees||"")}</textarea>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <div class="field-label">阳台朝向</div>
+        <select data-k="balconyDir">
+          <option value="">未选择</option>
+          ${["朝东","朝南","朝西","朝北","东南","西南","东北","西北"].map(o=>
+            `<option value="${o}" ${o===r.balconyDir?"selected":""}>${o}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field">
+        <div class="field-label">房间朝向</div>
+        <select data-k="roomDir">
+          <option value="">未选择</option>
+          ${["朝东","朝南","朝西","朝北","东南","西南","东北","西北"].map(o=>
+            `<option value="${o}" ${o===r.roomDir?"selected":""}>${o}</option>`).join("")}
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="switch-row">
+        <span>是否密码锁</span>
+        <button class="toggle ${r.hasLock?'on':''}" id="lockToggle" aria-label="密码锁"></button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">储物空间情况</div>
+      <textarea data-k="storage" rows="2" placeholder="如：入户有大鞋柜、主卧步入式衣帽间、无储藏间">${esc(r.storage)}</textarea>
+    </div>
+
+    <div class="field">
+      <div class="field-label">家电家具情况</div>
+      <textarea data-k="appliances" rows="3" placeholder="如：冰箱洗衣机空调齐全，床和沙发偏旧，无热水器">${esc(r.appliances)}</textarea>
+    </div>
+
+    <div class="field">
+      <div class="field-label">其他优缺点备注</div>
+      <textarea data-k="notes" rows="4" placeholder="采光、噪音、周边配套、房东印象、可议价空间……">${esc(r.notes)}</textarea>
+    </div>
+
+    <div class="field">
+      <div class="field-label">照片</div>
+      <div class="photo-grid" id="photoGrid"></div>
+    </div>
+
+    <button class="delete-record" id="btnDelete">删除这条记录</button>
+  `;
+
+  bindForm();
+  renderPhotos();
+  autoGrowAll();
+}
+
+function bindForm(){
+  const c = document.getElementById("formContainer");
+
+  // 文本 / 文本域自动保存（户型两个控件单独处理）
+  c.querySelectorAll("input[data-k], textarea[data-k]").forEach(el=>{
+    if(el.dataset.k==="layout" || el.dataset.k==="layoutOther") return;
+    el.addEventListener("input", ()=>{
+      const r = getRec(); if(!r) return;
+      r[el.dataset.k] = el.value;
+      if(el.tagName==="TEXTAREA") autoGrow(el);
+      scheduleSave();
+    });
+  });
+
+  // 朝向等普通下拉自动保存
+  c.querySelectorAll("select[data-k]").forEach(el=>{
+    if(el.dataset.k==="layout") return;
+    el.addEventListener("change", ()=>{
+      const r = getRec(); if(!r) return;
+      r[el.dataset.k] = el.value;
+      scheduleSave();
+    });
+  });
+
+  // 户型：下拉 + “其他”手动输入联动
+  const laySel = document.getElementById("layoutSelect");
+  const layOther = document.getElementById("layoutOther");
+  function syncLayoutInput(){
+    layOther.style.display = (laySel.value==="其他") ? "block" : "none";
+  }
+  syncLayoutInput();
+  laySel.addEventListener("change", ()=>{
+    const r = getRec(); if(!r) return;
+    if(laySel.value==="其他"){
+      r.layout = layOther.value.trim();   // 若已有自定义内容则保留，否则暂空
+    }else{
+      r.layout = laySel.value;
+    }
+    syncLayoutInput();
+    if(laySel.value==="其他") layOther.focus();
+    scheduleSave();
+  });
+  layOther.addEventListener("input", ()=>{
+    const r = getRec(); if(!r) return;
+    r.layout = layOther.value;
+    scheduleSave();
+  });
+
+  // 星级
+  c.querySelectorAll("#starsInput span").forEach(sp=>{
+    sp.addEventListener("click", ()=>{
+      const r = getRec(); if(!r) return;
+      const v = parseInt(sp.dataset.v);
+      r.stars = (r.stars===v) ? v-1 : v;   // 再点同一颗可减一
+      c.querySelectorAll("#starsInput span").forEach(s=>{
+        s.classList.toggle("on", parseInt(s.dataset.v)<=r.stars);
+      });
+      scheduleSave();
+    });
+  });
+
+  // 密码锁开关
+  const lock = document.getElementById("lockToggle");
+  lock.addEventListener("click", ()=>{
+    const r = getRec(); if(!r) return;
+    r.hasLock = !r.hasLock;
+    lock.classList.toggle("on", r.hasLock);
+    scheduleSave();
+  });
+
+  // 删除
+  document.getElementById("btnDelete").addEventListener("click", ()=>{
+    document.getElementById("delOverlay").classList.add("show");
+  });
+}
+
+/* ---- 文本域自动增高 ---- */
+function autoGrow(el){ el.style.height="auto"; el.style.height=(el.scrollHeight+2)+"px"; }
+function autoGrowAll(){ document.querySelectorAll(".form textarea").forEach(autoGrow); }
+
+/* ---- 保存提示（防抖）---- */
+function scheduleSave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{
+    save();
+    const h = document.getElementById("saveHint");
+    h.classList.add("show");
+    clearTimeout(h._t);
+    h._t = setTimeout(()=>h.classList.remove("show"), 1400);
+  }, 350);
+}
+
+/* ============ 照片 ============ */
+function renderPhotos(){
+  const r = getRec(); if(!r) return;
+  const g = document.getElementById("photoGrid");
+  let html = (r.photos||[]).map((src,i)=>`
+    <div class="photo-item">
+      <img src="${src}" alt="" data-idx="${i}" class="photo-view">
+      <button class="photo-del" data-i="${i}">✕</button>
+    </div>`).join("");
+  html += `<button class="photo-add" id="photoAdd">＋<small>加照片</small></button>`;
+  g.innerHTML = html;
+
+  g.querySelectorAll(".photo-view").forEach(img=>{
+    img.addEventListener("click", ()=> openLightbox(parseInt(img.dataset.idx)));
+  });
+  g.querySelector("#photoAdd").addEventListener("click", ()=>{
+    pendingPhotoAdd = true;
+    document.getElementById("filePhoto").click();
+  });
+  g.querySelectorAll(".photo-del").forEach(b=>{
+    b.addEventListener("click", (ev)=>{
+      ev.stopPropagation();
+      const r2 = getRec(); if(!r2) return;
+      r2.photos.splice(parseInt(b.dataset.i),1);
+      save(); renderPhotos();
+    });
+  });
+}
+
+/* ---- 大图查看（可左右切换）---- */
+let lbIdx = 0;
+function openLightbox(i){
+  const r = getRec(); if(!r || !r.photos || !r.photos.length) return;
+  lbIdx = i;
+  const ov = document.getElementById("lbOverlay");
+  ov.classList.add("show");
+  updateLightbox();
+}
+function updateLightbox(){
+  const r = getRec(); if(!r) return;
+  const total = r.photos.length;
+  document.getElementById("lbImg").src = r.photos[lbIdx];
+  document.getElementById("lbCount").textContent = (lbIdx+1)+" / "+total;
+  document.getElementById("lbPrev").style.visibility = total>1 ? "visible":"hidden";
+  document.getElementById("lbNext").style.visibility = total>1 ? "visible":"hidden";
+}
+function lbStep(d){
+  const r = getRec(); if(!r) return;
+  const total = r.photos.length;
+  lbIdx = (lbIdx + d + total) % total;
+  updateLightbox();
+}
+function closeLightbox(){ document.getElementById("lbOverlay").classList.remove("show"); }
+
+document.getElementById("filePhoto").addEventListener("change", async e=>{
+  const files = Array.from(e.target.files||[]);
+  e.target.value = "";
+  if(!files.length || !pendingPhotoAdd) return;
+  pendingPhotoAdd = false;
+  const r = getRec(); if(!r) return;
+  toast("处理图片中…");
+  for(const f of files){
+    if(!f.type.startsWith("image/")) continue;
+    try{
+      const data = await compressImage(f);
+      r.photos.push(data);
+    }catch(err){ /* 跳过失败图片 */ }
+  }
+  save();
+  renderPhotos();
+});
+
+/* ============ 翻页 ============ */
+function currentIndexInSorted(){
+  const arr = sortedRecords();
+  return arr.findIndex(r=>r.id===currentId);
+}
+function updateNavState(){
+  const arr = sortedRecords();
+  const idx = arr.findIndex(r=>r.id===currentId);
+  document.getElementById("btnPrev").disabled = idx<=0;
+  document.getElementById("btnNext").disabled = idx>=arr.length-1;
+  document.getElementById("detailPos").textContent =
+    (idx>=0) ? (idx+1)+" / "+arr.length : "";
+}
+function goStep(dir){
+  const arr = sortedRecords();
+  const idx = arr.findIndex(r=>r.id===currentId);
+  const ni = idx+dir;
+  if(ni<0 || ni>=arr.length) return;
+  currentId = arr[ni].id;
+  window.scrollTo(0,0);
+  renderForm();
+  updateNavState();
+}
+
+/* ============ 导出 / 导入 ============ */
+function exportData(){
+  if(records.length===0){ toast("还没有记录可导出"); return; }
+  const blob = new Blob([JSON.stringify(records,null,2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "看房记录_"+todayStr()+".json";
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast("已导出 "+records.length+" 条记录");
+}
+
+/* Excel 导出：生成 Excel 可直接打开的表格文件（离线，无需外部库）*/
+function exportExcel(){
+  if(records.length===0){ toast("还没有记录可导出"); return; }
+  const cols = [
+    ["看房日期","date"],["意向星级","_stars"],["小区/地址","community"],
+    ["通勤时间","commute"],["楼层","floor"],["面积","area"],["户型","layout"],
+    ["租金/押付方式","rent"],["月租外费用","fees"],["阳台朝向","balconyDir"],
+    ["房间朝向","roomDir"],["密码锁","_lock"],["储物空间","storage"],
+    ["家电家具","appliances"],["优缺点备注","notes"],["照片数","_photos"]
+  ];
+  const cell = v => `<td>${esc(v==null?"":String(v)).replace(/\n/g,"<br>")}</td>`;
+  const arr = sortedRecords();
+  let rows = arr.map(r=>{
+    const vals = cols.map(([_,k])=>{
+      if(k==="_stars")  return "★".repeat(r.stars||0) + " ("+(r.stars||0)+")";
+      if(k==="_lock")   return r.hasLock ? "有" : "无";
+      if(k==="_photos") return (r.photos&&r.photos.length)||0;
+      return r[k];
+    });
+    return "<tr>"+vals.map(cell).join("")+"</tr>";
+  }).join("");
+  const head = "<tr>"+cols.map(([t])=>`<th>${t}</th>`).join("")+"</tr>";
+  const html =
+`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8">
+<style>table{border-collapse:collapse;}th,td{border:1px solid #999;padding:6px 10px;
+font-family:'Microsoft YaHei',sans-serif;font-size:12px;vertical-align:top;}
+th{background:#4A6B54;color:#fff;font-weight:bold;white-space:nowrap;}
+td{max-width:260px;}</style></head><body>
+<table>${head}${rows}</table></body></html>`;
+  // 加 BOM 保证中文不乱码
+  const blob = new Blob(["\ufeff"+html], {type:"application/vnd.ms-excel;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "看房记录_"+todayStr()+".xls";
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast("已导出 Excel（"+records.length+" 条）");
+}
+
+let importBuffer = null;
+function handleImportFile(file){
+  const reader = new FileReader();
+  reader.onload = e=>{
+    try{
+      const data = JSON.parse(e.target.result);
+      if(!Array.isArray(data)) throw new Error("格式不对");
+      importBuffer = data.map(r=> Object.assign(blankRecord(), r, {id: r.id||uid()}) );
+      showImportModal(importBuffer.length);
+    }catch(err){
+      toast("文件无法识别，请确认是本工具导出的 JSON");
+    }
+  };
+  reader.readAsText(file);
+}
+function showImportModal(n){
+  const ov = document.getElementById("impOverlay");
+  document.getElementById("impMsg").textContent =
+    "文件中包含 "+n+" 条记录。你想如何导入？";
+  const btns = document.getElementById("impBtns");
+  btns.innerHTML = `
+    <button id="impMerge">合并追加</button>
+    <button class="confirm-ok" id="impReplace">替换全部</button>`;
+  ov.classList.add("show");
+  document.getElementById("impMerge").onclick = ()=> doImport(false);
+  document.getElementById("impReplace").onclick = ()=> doImport(true);
+}
+function doImport(replace){
+  if(!importBuffer) return;
+  if(replace){
+    records = importBuffer;
+  }else{
+    const ids = new Set(records.map(r=>r.id));
+    importBuffer.forEach(r=>{ while(ids.has(r.id)) r.id=uid(); ids.add(r.id); });
+    records = records.concat(importBuffer);
+  }
+  importBuffer = null;
+  save();
+  document.getElementById("impOverlay").classList.remove("show");
+  renderList();
+  toast("导入完成");
+}
+
+/* ============ 事件绑定 ============ */
+document.getElementById("fabAdd").addEventListener("click", ()=>{
+  const r = blankRecord();
+  records.push(r);
+  save();
+  openDetail(r.id);
+});
+document.getElementById("btnBack").addEventListener("click", closeDetail);
+document.getElementById("btnPrev").addEventListener("click", ()=>goStep(-1));
+document.getElementById("btnNext").addEventListener("click", ()=>goStep(1));
+
+// 排序切换
+document.querySelectorAll(".chip[data-sort]").forEach(ch=>{
+  ch.addEventListener("click", ()=>{
+    sortMode = ch.dataset.sort;
+    localStorage.setItem(SORT_KEY, sortMode);
+    document.querySelectorAll(".chip[data-sort]").forEach(x=>x.classList.remove("on"));
+    ch.classList.add("on");
+    renderList();
+  });
+});
+// 初始化排序 chip 状态
+document.querySelectorAll(".chip[data-sort]").forEach(ch=>{
+  ch.classList.toggle("on", ch.dataset.sort===sortMode);
+});
+
+// 删除弹窗
+document.getElementById("delCancel").addEventListener("click", ()=>{
+  document.getElementById("delOverlay").classList.remove("show");
+});
+document.getElementById("delConfirm").addEventListener("click", ()=>{
+  records = records.filter(r=>r.id!==currentId);
+  save();
+  document.getElementById("delOverlay").classList.remove("show");
+  closeDetail();
+  toast("已删除");
+});
+
+// 大图查看事件
+document.getElementById("lbClose").addEventListener("click", closeLightbox);
+document.getElementById("lbPrev").addEventListener("click", ()=>lbStep(-1));
+document.getElementById("lbNext").addEventListener("click", ()=>lbStep(1));
+document.getElementById("lbOverlay").addEventListener("click", e=>{
+  if(e.target.id==="lbOverlay") closeLightbox();
+});
+
+// 导出 / 导入
+document.getElementById("btnExcel").addEventListener("click", exportExcel);
+document.getElementById("btnExport").addEventListener("click", exportData);
+document.getElementById("btnImport").addEventListener("click", ()=>{
+  document.getElementById("fileImport").click();
+});
+document.getElementById("fileImport").addEventListener("change", e=>{
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if(f) handleImportFile(f);
+});
+
+// 点遮罩关闭弹窗
+[["delOverlay"],["impOverlay"]].forEach(([id])=>{
+  document.getElementById(id).addEventListener("click", e=>{
+    if(e.target.id===id) e.currentTarget.classList.remove("show");
+  });
+});
+
+/* ============ 启动 ============ */
+load();
+renderList();
+</script>
+</body>
+</html>
